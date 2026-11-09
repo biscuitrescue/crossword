@@ -1,0 +1,260 @@
+[
+  {
+    "id": "6f1c2a8e-0001-4a51-9a0b-5d1f7c3e0001",
+    "title": "Morning Mini",
+    "author": "Crossword Daily Staff",
+    "category": "mini",
+    "difficulty": "easy",
+    "status": "published",
+    "publishOffsetDays": -5,
+    "grid": ["#BEEF", "SALVO", "ORDER", "AGENT", "PERT#"],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "Steak or brisket, broadly" },
+        { "number": 5, "clue": "Burst of cannon fire" },
+        { "number": 6, "clue": "\"Are you ready to ___?\" (waiter's question)" },
+        { "number": 7, "clue": "Secret ___ (spy)" },
+        { "number": 8, "clue": "Saucy and lively" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Flat-bottomed river boat" },
+        { "number": 2, "clue": "Older family member" },
+        { "number": 3, "clue": "Something on the calendar" },
+        { "number": 4, "clue": "Stronghold" },
+        { "number": 5, "clue": "Bar in the bathroom" }
+      ]
+    }
+  },
+  {
+    "id": "6f1c2a8e-0002-4a51-9a0b-5d1f7c3e0002",
+    "title": "Short Stripes",
+    "author": "Crossword Daily Staff",
+    "category": "mini",
+    "difficulty": "medium",
+    "status": "published",
+    "publishOffsetDays": -4,
+    "grid": ["##RUB", "#VISA", "TIGER", "ACID#", "BED##"],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "\"Ay, there's the ___\" (Hamlet)" },
+        { "number": 4, "clue": "Passport stamp, perhaps" },
+        { "number": 5, "clue": "Woods on the links" },
+        { "number": 6, "clue": "Vinegar, chemically speaking" },
+        { "number": 7, "clue": "Flower ___ (garden plot)" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Stiff as a board" },
+        { "number": 2, "clue": "Secondhand" },
+        { "number": 3, "clue": "Counter where shots are taken" },
+        { "number": 4, "clue": "Bad habit" },
+        { "number": 5, "clue": "Key above Caps Lock" }
+      ]
+    }
+  },
+  {
+    "id": "6f1c2a8e-0003-4a51-9a0b-5d1f7c3e0003",
+    "title": "Lab Notes",
+    "author": "Crossword Daily Staff",
+    "category": "science",
+    "difficulty": "easy",
+    "status": "published",
+    "publishOffsetDays": -3,
+    "grid": [
+      "SWAP#IDLE",
+      "TAXI#TRAY",
+      "EVEN#SAVE",
+      "PESTO#GAS",
+      "###ORB###",
+      "TIN#EARTH",
+      "ARIA#SORE",
+      "LONG#IDEA",
+      "KNEE#SEED"
+    ],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "Trade" },
+        { "number": 5, "clue": "Not running, as an engine" },
+        { "number": 9, "clue": "Yellow cab" },
+        { "number": 10, "clue": "Cafeteria carrier" },
+        { "number": 11, "clue": "Like 2, 4 or 6" },
+        { "number": 12, "clue": "Ctrl+S action" },
+        { "number": 13, "clue": "Basil sauce" },
+        { "number": 15, "clue": "Helium or neon at room temperature" },
+        { "number": 16, "clue": "Sphere" },
+        { "number": 18, "clue": "Sn, on the periodic table" },
+        { "number": 21, "clue": "Third planet from the sun" },
+        { "number": 25, "clue": "Opera solo" },
+        { "number": 27, "clue": "Achy after a workout" },
+        { "number": 28, "clue": "Like a light-year, distance-wise" },
+        { "number": 29, "clue": "Starting point for a hypothesis" },
+        { "number": 30, "clue": "Joint between thigh and shin" },
+        { "number": 31, "clue": "What a sprout grows from" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Stage in a procedure" },
+        { "number": 2, "clue": "Sound or light traveler" },
+        { "number": 3, "clue": "X and Y on a graph" },
+        { "number": 4, "clue": "Spotted horse or bean" },
+        { "number": 5, "clue": "\"___ a small world\"" },
+        { "number": 6, "clue": "Air resistance" },
+        { "number": 7, "clue": "Molten rock above ground" },
+        { "number": 8, "clue": "Organs with retinas" },
+        { "number": 14, "clue": "Mined mineral" },
+        { "number": 17, "clue": "Foundation" },
+        { "number": 18, "clue": "Lecture" },
+        { "number": 19, "clue": "Fe, on the periodic table" },
+        { "number": 20, "clue": "Number of planets before Pluto's demotion" },
+        { "number": 22, "clue": "Traveled on a bike" },
+        { "number": 23, "clue": "Oak or maple" },
+        { "number": 24, "clue": "Where the brain is" },
+        { "number": 26, "clue": "Stone ___ or Ice ___" }
+      ]
+    }
+  },
+  {
+    "id": "6f1c2a8e-0004-4a51-9a0b-5d1f7c3e0004",
+    "title": "Elemental",
+    "author": "Crossword Daily Staff",
+    "category": "science",
+    "difficulty": "hard",
+    "status": "published",
+    "publishOffsetDays": -2,
+    "grid": [
+      "SCAR#GASH",
+      "LAVA#ALOE",
+      "AMID#STAR",
+      "MEDIC#ORE",
+      "###ION###",
+      "TIN#TERRA",
+      "ARID#REIN",
+      "LONE#VENT",
+      "KNEW#EDGE"
+    ],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "Reminder of a close shave?" },
+        { "number": 5, "clue": "Deep cut" },
+        { "number": 9, "clue": "Pahoehoe or aa" },
+        { "number": 10, "clue": "Succulent with a soothing gel" },
+        { "number": 11, "clue": "In the thick of" },
+        { "number": 12, "clue": "Main sequence member" },
+        { "number": 13, "clue": "Corpsman" },
+        { "number": 15, "clue": "Galena, for lead" },
+        { "number": 16, "clue": "It may be positively charged" },
+        { "number": 18, "clue": "Element 50" },
+        { "number": 21, "clue": "___ firma" },
+        { "number": 25, "clue": "Like the Atacama" },
+        { "number": 27, "clue": "Check, as a horse" },
+        { "number": 28, "clue": "Like an unpaired electron" },
+        { "number": 29, "clue": "Hydrothermal opening" },
+        { "number": 30, "clue": "Had down cold" },
+        { "number": 31, "clue": "Cutting ___ (research frontier)" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Grand ___ (tennis feat)" },
+        { "number": 2, "clue": "Arrived" },
+        { "number": 3, "clue": "Keen" },
+        { "number": 4, "clue": "Half-diameters" },
+        { "number": 5, "clue": "Phase between liquid and plasma" },
+        { "number": 6, "clue": "Choir voice" },
+        { "number": 7, "clue": "Ride a thermal, as a hawk" },
+        { "number": 8, "clue": "Present" },
+        { "number": 14, "clue": "Camp bed" },
+        { "number": 17, "clue": "Optic ___" },
+        { "number": 18, "clue": "TED offering" },
+        { "number": 19, "clue": "Element 26" },
+        { "number": 20, "clue": "Count of known planets, once" },
+        { "number": 22, "clue": "Marsh plant" },
+        { "number": 23, "clue": "Saturn feature" },
+        { "number": 24, "clue": "Poker stake" },
+        { "number": 26, "clue": "Morning condensation" }
+      ]
+    }
+  },
+  {
+    "id": "6f1c2a8e-0005-4a51-9a0b-5d1f7c3e0005",
+    "title": "Under the Hood",
+    "author": "Crossword Daily Staff",
+    "category": "tech",
+    "difficulty": "expert",
+    "status": "published",
+    "publishOffsetDays": -1,
+    "grid": [
+      "LASS#OHMS",
+      "IRON#DEEP",
+      "MINE#DEMO",
+      "PAGAN#DOT",
+      "###KEY###",
+      "APP#TASTE",
+      "NEAT#CLOD",
+      "EAVE#HUNG",
+      "WREN#TREE"
+    ],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "Highland girl" },
+        { "number": 5, "clue": "Resistance figures" },
+        { "number": 9, "clue": "Soldering ___" },
+        { "number": 10, "clue": "Kind of learning in AI" },
+        { "number": 11, "clue": "Dig into data, say" },
+        { "number": 12, "clue": "Launch-day showpiece" },
+        { "number": 13, "clue": "Heathen" },
+        { "number": 15, "clue": "It precedes \"com\"" },
+        { "number": 16, "clue": "Enter or Escape" },
+        { "number": 18, "clue": "It may be pushed to your phone" },
+        { "number": 21, "clue": "Sample" },
+        { "number": 25, "clue": "Without ice" },
+        { "number": 27, "clue": "Dolt" },
+        { "number": 28, "clue": "Roof overhang" },
+        { "number": 29, "clue": "Froze, as a program" },
+        { "number": 30, "clue": "Small brown songbird" },
+        { "number": 31, "clue": "Binary ___ (data structure)" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Lacking firmness" },
+        { "number": 2, "clue": "Diva's showpiece" },
+        { "number": 3, "clue": "Playlist track" },
+        { "number": 4, "clue": "___ peek (preview)" },
+        { "number": 5, "clue": "Like every prime but one" },
+        { "number": 6, "clue": "Mind" },
+        { "number": 7, "clue": "Office missive" },
+        { "number": 8, "clue": "Hot ___ (Wi-Fi zone)" },
+        { "number": 14, "clue": "Microsoft's .___ framework" },
+        { "number": 17, "clue": "___ rock (smooth '70s sound)" },
+        { "number": 18, "clue": "From scratch" },
+        { "number": 19, "clue": "Bartlett, for one" },
+        { "number": 20, "clue": "___ the way" },
+        { "number": 22, "clue": "Run words together" },
+        { "number": 23, "clue": "Dial ___" },
+        { "number": 24, "clue": "___ computing (processing near the user)" },
+        { "number": 26, "clue": "Base of the decimal system" }
+      ]
+    }
+  },
+  {
+    "id": "6f1c2a8e-0006-4a51-9a0b-5d1f7c3e0006",
+    "title": "Log In",
+    "author": "Crossword Daily Staff",
+    "category": "tech",
+    "difficulty": "easy",
+    "status": "scheduled",
+    "publishOffsetDays": 0,
+    "grid": ["#FEED", "BLADE", "LOGIN", "ERECT", "WART#"],
+    "clues": {
+      "across": [
+        { "number": 1, "clue": "Social media scroll" },
+        { "number": 5, "clue": "Part of a fan or a sword" },
+        { "number": 6, "clue": "Username-and-password step" },
+        { "number": 7, "clue": "Build, as a tower" },
+        { "number": 8, "clue": "Toad's bump, in folklore" }
+      ],
+      "down": [
+        { "number": 1, "clue": "Plant life" },
+        { "number": 2, "clue": "Keen to start" },
+        { "number": 3, "clue": "Royal decree" },
+        { "number": 4, "clue": "Fender-bender result" },
+        { "number": 5, "clue": "Huffed and puffed" }
+      ]
+    }
+  }
+]

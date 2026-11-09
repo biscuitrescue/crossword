@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crossword-daily.example/schema/puzzle.schema.json",
+  "title": "Puzzle (authoring / import / export format)",
+  "description": "Full puzzle including answers. Used by POST/PUT /v1/admin/puzzles, POST /v1/admin/puzzles/import (array or {\"puzzles\": [...]}) and GET /v1/admin/puzzles/export. Never sent to players.",
+  "type": "object",
+  "required": ["title", "category", "difficulty", "grid"],
+  "properties": {
+    "id": { "type": "string", "description": "Optional on import; an existing id updates that puzzle." },
+    "title": { "type": "string", "minLength": 1 },
+    "author": { "type": "string", "default": "" },
+    "category": {
+      "type": "string",
+      "enum": ["daily", "mini", "midi", "sunday", "themed", "science", "movies", "tech"]
+    },
+    "difficulty": { "$ref": "#/$defs/difficulty" },
+    "status": { "type": "string", "enum": ["draft", "scheduled", "published"], "default": "draft" },
+    "publishDate": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "YYYY-MM-DD in the server's PUZZLE_TIMEZONE. Required when status is scheduled."
+    },
+    "grid": {
+      "type": "array",
+      "description": "One string per row, 3-25 rows of equal length 3-25. '#' block, A-Z/0-9 answer letter, '.' unfilled (drafts only).",
+      "minItems": 3,
+      "maxItems": 25,
+      "items": { "type": "string", "pattern": "^[#.A-Za-z0-9 ?]{3,25}$" }
+    },
+    "clues": {
+      "type": "object",
+      "properties": {
+        "across": { "type": "array", "items": { "$ref": "#/$defs/clue" } },
+        "down": { "type": "array", "items": { "$ref": "#/$defs/clue" } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "difficulty": { "type": "string", "enum": ["easy", "medium", "hard", "expert"] },
+    "clue": {
+      "type": "object",
+      "required": ["number", "clue"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "clue": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

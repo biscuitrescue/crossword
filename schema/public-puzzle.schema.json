@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crossword-daily.example/schema/public-puzzle.schema.json",
+  "title": "Public puzzle (player format)",
+  "description": "Returned by GET /v1/puzzles/today and GET /v1/puzzles/{id}. Contains no answer letters: each open cell carries cellHashes[i] = first 16 hex chars of SHA-256(\"{salt}:{i}:{LETTER}\") where i is the row-major index and LETTER is upper-case. Clients check entries by hashing them; reveal goes through POST /v1/puzzles/{id}/reveal.",
+  "type": "object",
+  "required": ["id", "title", "category", "difficulty", "width", "height", "layout", "salt", "cellHashes", "clues"],
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "author": { "type": "string" },
+    "category": { "type": "string" },
+    "difficulty": { "type": "string", "enum": ["easy", "medium", "hard", "expert"] },
+    "width": { "type": "integer" },
+    "height": { "type": "integer" },
+    "publishDate": { "type": ["string", "null"], "format": "date" },
+    "layout": {
+      "type": "array",
+      "description": "One string per row: '#' block, '.' open cell.",
+      "items": { "type": "string", "pattern": "^[#.]+$" }
+    },
+    "salt": { "type": "string" },
+    "cellHashes": {
+      "type": "array",
+      "description": "Row-major, width*height entries; null for blocks.",
+      "items": { "type": ["string", "null"], "pattern": "^[0-9a-f]{16}$" }
+    },
+    "clues": {
+      "type": "object",
+      "required": ["across", "down"],
+      "properties": {
+        "across": { "type": "array", "items": { "$ref": "#/$defs/clue" } },
+        "down": { "type": "array", "items": { "$ref": "#/$defs/clue" } }
+      }
+    }
+  },
+  "$defs": {
+    "clue": {
+      "type": "object",
+      "required": ["number", "text", "row", "col", "length", "cells"],
+      "properties": {
+        "number": { "type": "integer" },
+        "text": { "type": "string" },
+        "row": { "type": "integer" },
+        "col": { "type": "integer" },
+        "length": { "type": "integer" },
+        "cells": { "type": "array", "items": { "type": "integer" }, "description": "Row-major cell indices in order." }
+      }
+    }
+  }
+}

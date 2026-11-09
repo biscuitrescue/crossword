@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crossword-daily.example/schema/progress-state.schema.json",
+  "title": "Progress state",
+  "description": "The `state` object in PUT /v1/progress/{puzzleId}, also stored locally by the app. The server only reads `letters` (to verify a claimed completion); the rest is opaque client state.",
+  "type": "object",
+  "required": ["letters"],
+  "properties": {
+    "letters": {
+      "type": "array",
+      "description": "Row-major, width*height entries. \"\" for empty cells and blocks.",
+      "items": { "type": "string", "maxLength": 1 }
+    },
+    "pencil": { "type": "array", "items": { "type": "integer" }, "description": "Indices of cells written in pencil." },
+    "revealed": { "type": "array", "items": { "type": "integer" }, "description": "Indices filled by Reveal." },
+    "incorrect": { "type": "array", "items": { "type": "integer" }, "description": "Indices marked wrong by Check." },
+    "verified": { "type": "array", "items": { "type": "integer" }, "description": "Indices confirmed correct by Check." },
+    "cursor": { "type": "integer" },
+    "direction": { "type": "string", "enum": ["across", "down"] }
+  }
+}
