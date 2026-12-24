@@ -194,6 +194,14 @@ class ApiClient {
         return res.data!;
       });
 
+  /// Fetches a public Crossword Labs puzzle on the server and saves it as a draft.
+  Future<AdminPuzzle> importCrosswordLabs(String url, {required String category, required Difficulty difficulty}) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/admin/puzzles/import/crosswordlabs',
+            data: {'url': url, 'category': category, 'difficulty': difficulty.name});
+        return AdminPuzzle.fromJson(res.data!);
+      });
+
   Future<List<dynamic>> exportPuzzles({String? status, String? category}) => _call(() async {
         final res = await _dio.get<List<dynamic>>('/admin/puzzles/export',
             queryParameters: {'status': ?status, 'category': ?category});

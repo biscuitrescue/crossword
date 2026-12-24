@@ -1,13 +1,19 @@
 {
+    "id": "./",
     "name": "Crossword Daily",
     "short_name": "Crossword",
-    "start_url": ".",
+    "description": "A daily crossword you can play offline.",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#121212",
-    "description": "Crossword Daily",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
+    "categories": [
+        "games",
+        "puzzle"
+    ],
     "icons": [
         {
             "src": "icons/Icon-192.png",

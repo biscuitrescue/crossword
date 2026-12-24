@@ -15,7 +15,7 @@ use crate::{error, models, puzzle, routes, AppState};
         routes::puzzles::check, routes::puzzles::reveal,
         routes::progress::list, routes::progress::get_one, routes::progress::upsert, routes::progress::stats,
         routes::admin::list, routes::admin::get_one, routes::admin::create, routes::admin::update,
-        routes::admin::delete, routes::admin::duplicate, routes::admin::import, routes::admin::export,
+        routes::admin::delete, routes::admin::duplicate, routes::admin::import, routes::admin::import_crosswordlabs, routes::admin::export,
         routes::admin::validate_puzzle, routes::admin::words, routes::admin::analytics,
     ),
     components(schemas(

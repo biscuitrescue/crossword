@@ -31,6 +31,7 @@ A cross-platform crossword app in the NYT style, with an admin panel for buildin
 | `SEED_ON_START` | no | `false` | When `true`, loads the seed file on start if the database has no puzzles. |
 | `SEED_FILE` | no | `seed/puzzles.json` | Seed file that `SEED_ON_START` uses. |
 | `WORDLIST_PATH` | no | bundled list | Word list for admin fill suggestions. One word per line; an optional `;score` suffix is ignored. |
+| `WEB_DIR` | no | — | Folder with the built web app (`app/build/web`). When set, the server serves it at `/`, so the app and the API share one origin. |
 | `RUST_LOG` | no | `info` | Tracing filter. |
 
 `server/.env.example` contains every variable. A `.env` file in `server/` is loaded automatically.
@@ -96,7 +97,7 @@ This path has not been tested yet.
 | PUT / GET | `/progress/{puzzleId}`, `GET /progress`, `GET /stats` | user |
 | GET / POST | `/admin/puzzles` | admin |
 | GET / PUT / DELETE | `/admin/puzzles/{id}` | admin |
-| POST | `/admin/puzzles/{id}/duplicate`, `/admin/puzzles/import`, `/admin/puzzles/validate` | admin |
+| POST | `/admin/puzzles/{id}/duplicate`, `/admin/puzzles/import`, `/admin/puzzles/import/crosswordlabs`, `/admin/puzzles/validate` | admin |
 | GET | `/admin/puzzles/export`, `/admin/analytics`, `/admin/words?pattern=C.T` | admin |
 
 **Answer protection.** Players never receive answer letters. Each open cell is sent as `cellHashes[i]`, the first 16 hex characters of `SHA-256("{salt}:{i}:{LETTER}")`, using a random salt per puzzle that rotates whenever the grid changes.
@@ -143,7 +144,7 @@ Debug Android builds allow cleartext HTTP. Release builds expect HTTPS.
 ### Platform builds
 
 ```sh
-flutter build web      --release --dart-define=API_BASE_URL=https://api.example.com   # → build/web
+flutter build web      --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://api.example.com   # → build/web
 flutter build apk      --release --dart-define=API_BASE_URL=https://api.example.com
 flutter build appbundle --release --dart-define=API_BASE_URL=https://api.example.com
 flutter build ipa      --release --dart-define=API_BASE_URL=https://api.example.com   # needs signing in Xcode
@@ -153,6 +154,76 @@ flutter build linux    --release --dart-define=API_BASE_URL=https://api.example.
 ```
 
 On the web, the server's `CORS_ORIGINS` must include the site's origin. Drift needs `sqlite3.wasm` and `drift_worker.js` next to `index.html`. They are already in `app/web/`.
+
+#### Installable web app
+
+The web build is a Progressive Web App: people open the site and install it to their home screen or desktop, with no app store. Once installed it opens in its own window and starts offline.
+
+- **Install:** Chrome, Edge and Android browsers show an "Install" banner (or the install icon in the address bar). On iPhone and iPad, the banner explains Safari's Share > Add to Home Screen.
+- **Requirements:** the site must be served over HTTPS (`localhost` is fine for testing).
+- **Offline:** `app/web/sw.js` caches the app's files (network first, so a new deploy shows up on the next launch). Puzzles and progress are already stored offline by the app itself.
+- **Build with `--no-web-resources-cdn`** so CanvasKit is served from your site and can be cached for offline use.
+- **Updates:** deploy a new build. Installed apps pick it up the next time they open online.
+
+The simplest deploy is one server for both: build the web app with `API_BASE_URL` set to the site's own URL, then start the server with `WEB_DIR` pointing at `app/build/web`. Put it behind an HTTPS proxy such as Caddy, or a host that provides HTTPS.
+
+```sh
+cd app && flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://crossword.example.com
+cd ../server && WEB_DIR=../app/build/web cargo run --release
+# Docker: docker run ... -v "$PWD/app/build/web:/app/web:ro" -e WEB_DIR=/app/web crossword-server
+```
+
+#### Android
+
+Needs JDK 17 or newer (21 recommended) and the Android SDK with platform 36 and NDK `28.2.13676358`. The NDK is required because SQLite is compiled from source by the `sqlite3` package's build hook. Run `flutter config --android-sdk <sdk> --jdk-dir <jdk>` once.
+
+Release builds are signed with `android/key.properties` when that file exists. Both the file and the keystore are git-ignored. Without it, release builds fall back to the debug key, which is fine for testing but not accepted by the Play Store. To create an upload key:
+
+```sh
+keytool -genkey -v -keystore app/android/upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+cat > app/android/key.properties <<'EOF'
+storeFile=../upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+EOF
+```
+
+Release builds block plain HTTP, so point `API_BASE_URL` at an HTTPS server. Debug builds allow HTTP; use `http://10.0.2.2:8080` from the emulator.
+
+#### iOS and macOS
+
+Apple builds need a Mac with Xcode. Flutter resolves the plugins through Swift Package Manager, so CocoaPods isn't needed. Minimum versions are iOS 15 and macOS 12.
+
+```sh
+flutter build ios --release --no-codesign      # unsigned build, to verify it compiles
+flutter build ipa --release                     # signed archive: set your Team in ios/Runner.xcworkspace first
+flutter build macos --release
+```
+
+- iOS permits plain HTTP only to `localhost` and `.local` hosts (`NSAllowsLocalNetworking`). Production needs HTTPS.
+- The macOS app has the `network.client` entitlement. It stores tokens in the legacy keychain, so it needs no keychain-sharing entitlement or provisioning profile.
+
+### CI
+
+`.github/workflows/build.yml` builds everything on each push to `main`:
+
+| Job | Runner | What it does |
+| --- | --- | --- |
+| Server | Linux | clippy, tests and the Docker image |
+| App checks | Linux | `flutter analyze` and `flutter test` |
+| Android | Linux | APK and AAB |
+| iOS | macOS | Unsigned device build and simulator `.app` |
+| macOS | macOS | `.app` |
+| Web, Linux | Linux | Web and Linux bundles |
+| Windows | Windows | Windows build |
+
+Each job uploads its builds as artifacts.
+
+Optional settings:
+
+- **Repository variable `API_BASE_URL`:** the API URL baked into the builds.
+- **Repository secrets** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`: used for Play-ready signing.
 
 ### How it works
 
@@ -186,6 +257,11 @@ Log in as the `ADMIN_EMAIL` account. The admin icon then appears on the home scr
 
 - **Dashboard:** puzzle counts by status, players, plays and solves; upcoming dated puzzles; days in the next two weeks with nothing scheduled; most played puzzles; and a breakdown by category and difficulty.
 - **Puzzles:** search and filter by status or category; edit, play-test (admins can open drafts), duplicate, delete, and export one puzzle; import or export in bulk. Import accepts a JSON file or pasted JSON: an array, or `{"puzzles": [...]}`. Puzzles whose `id` already exists are updated. If any puzzle in the batch fails validation, nothing is imported.
+- **Crossword Labs import:** Import > *From a Crossword Labs link*. Paste the puzzle's link (`https://crosswordlabs.com/view/...`) and choose a category and difficulty. The server fetches the public page and saves the grid, clues and title as a new draft, then opens it in the editor. Set the publish date and status there and save.
+  - Clues are renumbered in this app's reading order, so the numbers can differ from Crossword Labs'.
+  - Crossword Labs grids are freeform, so the Checks tab warns about asymmetry and unchecked squares. These are warnings only and don't block publishing.
+  - Grids larger than 25×25, or answers with characters other than A–Z and 0–9, are rejected.
+  - Importing the same link twice makes two drafts. To fix a published puzzle, edit it in the editor, or import again and delete the old one.
 - **Editor:**
   - Choose the grid size: presets from 5×5 to 21×21, or any size from 3 to 25.
   - Two tools: *Type letters*, and *Toggle blocks* (clicking a cell toggles a block). Typing `.` or `#` also toggles a block.
@@ -202,6 +278,6 @@ The admin panel is built for web and desktop. It also works on tablets.
 ## Tests
 
 ```sh
-cd server && cargo test        # 4 unit + 7 HTTP integration tests
+cd server && cargo test        # 7 unit + 7 HTTP integration tests
 cd app && flutter test         # 18 tests: game logic, hashing parity with the server, numbering, streaks, levels, editor
 ```

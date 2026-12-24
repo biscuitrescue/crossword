@@ -17,6 +17,8 @@ pub struct Config {
     pub access_token_ttl_minutes: i64,
     pub refresh_token_ttl_days: i64,
     pub wordlist_path: Option<String>,
+    /// Folder with the built web app (`flutter build web`), served at `/`.
+    pub web_dir: Option<String>,
 }
 
 impl Config {
@@ -46,6 +48,7 @@ impl Config {
             access_token_ttl_minutes: parse_or("ACCESS_TOKEN_TTL_MINUTES", 15)?,
             refresh_token_ttl_days: parse_or("REFRESH_TOKEN_TTL_DAYS", 30)?,
             wordlist_path: non_empty("WORDLIST_PATH"),
+            web_dir: non_empty("WEB_DIR"),
         })
     }
 
@@ -62,6 +65,7 @@ impl Config {
             access_token_ttl_minutes: 15,
             refresh_token_ttl_days: 30,
             wordlist_path: None,
+            web_dir: None,
         }
     }
 

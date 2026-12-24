@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod config;
+pub mod crosswordlabs;
 pub mod db;
 pub mod error;
 pub mod models;
@@ -18,6 +19,8 @@ use axum::{
 };
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
+    services::ServeDir,
+    set_header::SetResponseHeader,
     trace::TraceLayer,
 };
 
@@ -45,10 +48,21 @@ impl AppState {
 
 pub fn app(state: AppState) -> Router {
     let cors = cors_layer(&state.config.cors_origins);
-    Router::new()
+    let mut router = Router::new()
         .nest("/v1", routes::router())
         .route("/health", get(|| async { Json(serde_json::json!({ "status": "ok" })) }))
-        .merge(openapi::router())
+        .merge(openapi::router());
+    if let Some(dir) = &state.config.web_dir {
+        // Anything that isn't an API route is a file of the web app. no-cache
+        // makes browsers revalidate, so a new deploy is picked up right away.
+        let files = SetResponseHeader::if_not_present(
+            ServeDir::new(dir),
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-cache"),
+        );
+        router = router.fallback_service(files);
+    }
+    router
         .layer(TraceLayer::new_for_http())
         .layer(cors)
         .with_state(state)
