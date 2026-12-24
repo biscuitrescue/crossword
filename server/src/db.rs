@@ -36,42 +36,68 @@ pub async fn migrate(pool: &DbPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD, or promotes and
-/// re-keys an existing account with that email.
+/// Creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD on first start.
+///
+/// - No account with that email: it is created as admin with ADMIN_PASSWORD.
+/// - A player account with that email: it is promoted and its password is
+///   replaced with ADMIN_PASSWORD, and its sessions are revoked. Otherwise
+///   whoever registered the address first would become admin.
+/// - Already an admin: the password is left alone, so a password changed in
+///   the app survives restarts. Set ADMIN_RESET_PASSWORD=true to re-apply it.
 pub async fn ensure_admin(pool: &DbPool, config: &Config) -> anyhow::Result<()> {
     let (Some(email), Some(password)) = (&config.admin_email, &config.admin_password) else {
         return Ok(());
     };
     let email = email.trim().to_lowercase();
-    let hash = hash_password(password)?;
-    let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE email = $1")
+    let existing: Option<(String, String)> = sqlx::query_as("SELECT id, role FROM users WHERE email = $1")
         .bind(&email)
         .fetch_optional(pool)
         .await?;
     match existing {
-        Some((id,)) => {
-            sqlx::query("UPDATE users SET role = 'admin', password_hash = $1 WHERE id = $2")
-                .bind(&hash)
-                .bind(&id)
-                .execute(pool)
-                .await?;
+        Some((_, role)) if role == "admin" && !config.admin_reset_password => {}
+        Some((id, role)) => {
+            let hash = hash_password(password)?;
+            let mut tx = pool.begin().await?;
+            sqlx::query(
+                "UPDATE users SET role = 'admin', password_hash = $1, email_verified_at = COALESCE(email_verified_at, $2)
+                 WHERE id = $3",
+            )
+            .bind(&hash)
+            .bind(now())
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query("DELETE FROM refresh_tokens WHERE user_id = $1").bind(&id).execute(&mut *tx).await?;
+            tx.commit().await?;
+            if role == "admin" {
+                tracing::info!(%email, "ADMIN_RESET_PASSWORD: admin password re-applied, sessions revoked");
+            } else {
+                tracing::warn!(%email, "promoted existing account to admin and replaced its password");
+            }
         }
         None => {
+            let hash = hash_password(password)?;
+            let created = now();
             sqlx::query(
-                "INSERT INTO users (id, email, display_name, password_hash, role, created_at)
-                 VALUES ($1, $2, $3, $4, 'admin', $5)",
+                "INSERT INTO users (id, email, display_name, password_hash, role, created_at, email_verified_at)
+                 VALUES ($1, $2, $3, $4, 'admin', $5, $5)",
             )
             .bind(Uuid::new_v4().to_string())
             .bind(&email)
             .bind("Admin")
             .bind(&hash)
-            .bind(now())
+            .bind(&created)
             .execute(pool)
             .await?;
             tracing::info!(%email, "created admin user");
         }
     }
     Ok(())
+}
+
+/// Checks that the database answers.
+pub async fn ping(pool: &DbPool) -> bool {
+    sqlx::query("SELECT 1").execute(pool).await.is_ok()
 }
 
 /// Current UTC time as RFC 3339 with millisecond precision, which sorts

@@ -1,66 +1,9 @@
-use axum::{
-    body::Body,
-    http::{header, Method, Request, StatusCode},
-    Router,
-};
-use crossword_server::{app, puzzle::cell_hash, seed, AppState, Config};
-use http_body_util::BodyExt;
-use serde_json::{json, Value};
-use tower::ServiceExt;
+mod common;
 
-const SEED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/seed/puzzles.json");
-const TODAY_ID: &str = "6f1c2a8e-0006-4a51-9a0b-5d1f7c3e0006";
-const TODAY_GRID: [&str; 5] = ["#FEED", "BLADE", "LOGIN", "ERECT", "WART#"];
-
-struct TestApp {
-    router: Router,
-}
-
-impl TestApp {
-    async fn new() -> Self {
-        let state = AppState::init(Config::for_tests()).await.unwrap();
-        seed::run(&state, SEED).await.unwrap();
-        TestApp { router: app(state) }
-    }
-
-    async fn call(&self, method: Method, uri: &str, token: Option<&str>, body: Option<Value>) -> (StatusCode, Value) {
-        let mut req = Request::builder().method(method).uri(uri);
-        if let Some(t) = token {
-            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
-        }
-        let req = match body {
-            Some(b) => req.header(header::CONTENT_TYPE, "application/json").body(Body::from(b.to_string())),
-            None => req.body(Body::empty()),
-        }
-        .unwrap();
-        let res = self.router.clone().oneshot(req).await.unwrap();
-        let status = res.status();
-        let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        let value = if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap() };
-        (status, value)
-    }
-
-    async fn register(&self, email: &str) -> Value {
-        let (status, body) = self
-            .call(Method::POST, "/v1/auth/register", None, Some(json!({ "email": email, "password": "password123" })))
-            .await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        body
-    }
-
-    async fn admin_token(&self) -> String {
-        let (status, body) = self
-            .call(
-                Method::POST,
-                "/v1/auth/login",
-                None,
-                Some(json!({ "email": "admin@example.com", "password": "admin-password" })),
-            )
-            .await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        body["accessToken"].as_str().unwrap().to_string()
-    }
-}
+use axum::http::{Method, StatusCode};
+use common::{TestApp, TODAY_GRID, TODAY_ID};
+use crossword_server::puzzle::cell_hash;
+use serde_json::json;
 
 fn letters(grid: &[&str]) -> Vec<String> {
     grid.iter()

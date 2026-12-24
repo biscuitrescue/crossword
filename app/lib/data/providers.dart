@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import 'api_client.dart';
 import 'database.dart';
+import 'progress_repository.dart';
 import 'session.dart';
 
 /// Overridden in main() with the instances created before runApp.
@@ -51,6 +52,33 @@ class AuthController extends Notifier<AuthState> {
       }
     }
     await store.clear();
+    state = const AuthState();
+  }
+
+  /// Re-reads the account, e.g. after the user confirmed their email.
+  Future<void> refreshUser() async {
+    final store = ref.read(sessionStoreProvider);
+    final session = store.current;
+    if (session == null) return;
+    final user = await ref.read(apiClientProvider).me();
+    await store.save(session.withUser(user));
+    state = AuthState(user: user);
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final session = await ref.read(apiClientProvider).changePassword(currentPassword, newPassword);
+    await ref.read(sessionStoreProvider).save(session);
+    state = AuthState(user: session.user);
+  }
+
+  /// Deletes the account on the server, then everything this device kept for
+  /// it: the session, saved progress and the synced streak.
+  Future<void> deleteAccount(String password) async {
+    await ref.read(apiClientProvider).deleteAccount(password);
+    await ref.read(sessionStoreProvider).clear();
+    final db = ref.read(databaseProvider);
+    await db.clearProgress();
+    await db.deleteValue(ProgressRepository.streakKey);
     state = const AuthState();
   }
 

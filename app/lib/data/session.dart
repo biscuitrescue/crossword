@@ -16,6 +16,8 @@ class Session {
   final String accessToken;
   final String refreshToken;
   final User user;
+
+  Session withUser(User user) => Session(accessToken: accessToken, refreshToken: refreshToken, user: user);
 }
 
 /// Keeps the current session in memory, persisted in secure storage

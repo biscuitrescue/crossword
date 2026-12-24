@@ -13,6 +13,7 @@ chrono-tz = "0.10"
 dotenvy = "0.15"
 hex = "0.4"
 jsonwebtoken = "9"
+lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "pool", "hostname", "builder", "tokio1-rustls", "rustls-platform-verifier", "aws-lc-rs"] }
 rand = "0.8"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 serde = { version = "1", features = ["derive"] }
@@ -21,9 +22,9 @@ sha2 = "0.10"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["cors", "fs", "set-header", "trace"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "request-id", "set-header", "trace", "util"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 utoipa = { version = "5", features = ["axum_extras", "chrono"] }
 uuid = { version = "1", features = ["v4"] }
 

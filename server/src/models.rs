@@ -51,6 +51,7 @@ pub struct UserRow {
     pub password_hash: String,
     pub role: String,
     pub created_at: String,
+    pub email_verified_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -60,6 +61,7 @@ pub struct UserOut {
     pub email: String,
     pub display_name: String,
     pub role: Role,
+    pub email_verified: bool,
 }
 
 impl From<&UserRow> for UserOut {
@@ -69,6 +71,7 @@ impl From<&UserRow> for UserOut {
             email: u.email.clone(),
             display_name: u.display_name.clone(),
             role: u.role.parse().unwrap_or(Role::Player),
+            email_verified: u.email_verified_at.is_some(),
         }
     }
 }

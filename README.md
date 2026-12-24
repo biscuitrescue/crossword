@@ -21,8 +21,9 @@ A cross-platform crossword app in the NYT style, with an admin panel for buildin
 | --- | --- | --- | --- |
 | `DATABASE_URL` | no | `sqlite://crossword.db?mode=rwc` | SQLite database URL. `mode=rwc` creates the file if it's missing. |
 | `JWT_SECRET` | **yes** | — | HMAC key for access tokens. Must be at least 16 characters (`openssl rand -hex 32`). |
-| `ADMIN_EMAIL` | no | — | When this and `ADMIN_PASSWORD` are both set, this account is created or promoted to admin on every start. |
-| `ADMIN_PASSWORD` | no | — | The admin's password. It's re-applied on every start, so the environment is the source of truth. |
+| `ADMIN_EMAIL` | no | — | When this and `ADMIN_PASSWORD` are both set, this account is created as admin on start. If a player account already uses the address, it's promoted, its password is replaced with `ADMIN_PASSWORD` and its sessions are revoked, so nobody can claim admin by registering the address first. |
+| `ADMIN_PASSWORD` | no | — | The admin's initial password. Once the admin exists, a password changed in the app is kept across restarts. |
+| `ADMIN_RESET_PASSWORD` | no | `false` | When `true`, re-applies `ADMIN_PASSWORD` to the existing admin on start and logs it out everywhere. Use it for one start to recover access, then remove it. |
 | `BIND_ADDR` | no | `0.0.0.0:8080` | Listen address. |
 | `PUZZLE_TIMEZONE` | no | `UTC` | IANA timezone that decides which puzzle is "today" and how streak days are counted (e.g. `America/New_York`). |
 | `CORS_ORIGINS` | no | `*` | Comma-separated list of allowed origins. |
@@ -32,6 +33,17 @@ A cross-platform crossword app in the NYT style, with an admin panel for buildin
 | `SEED_FILE` | no | `seed/puzzles.json` | Seed file that `SEED_ON_START` uses. |
 | `WORDLIST_PATH` | no | bundled list | Word list for admin fill suggestions. One word per line; an optional `;score` suffix is ignored. |
 | `WEB_DIR` | no | — | Folder with the built web app (`app/build/web`). When set, the server serves it at `/`, so the app and the API share one origin. |
+| `PUBLIC_URL` | with `SMTP_URL` | `http://localhost:<port>` | The server's public base URL, e.g. `https://crossword.example.com`. Used in emailed links. When it starts with `https://`, responses also carry HSTS. |
+| `SMTP_URL` | no | — | Mail server for verification and password-reset emails: `smtps://user:pass@host:465`, or `smtp://user:pass@host:587?tls=required` for STARTTLS. Without it, emails, links included, are only written to the log. |
+| `MAIL_FROM` | no | `Crossword Daily <no-reply@localhost>` | Sender of those emails. |
+| `OPERATOR_NAME` | no | generic text | Who runs the service, shown in the privacy policy. |
+| `CONTACT_EMAIL` | no | — | Contact address shown in the privacy policy. |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | no | `20` | Requests per minute per client IP to the endpoints that check a password or send email (register, login, refresh, password change/reset, email verification, account deletion, and their web pages). Over the limit: `429` with `Retry-After`. |
+| `TRUST_PROXY_HEADERS` | no | `false` | Take the client IP from the last `X-Forwarded-For` entry. Set it only when the server is reachable solely through a proxy that sets that header, or clients could fake their IP. |
+| `BACKUP_DIR` | no | — | Folder for database snapshots. When set, one is written at start and then every `BACKUP_INTERVAL_HOURS`. |
+| `BACKUP_INTERVAL_HOURS` | no | `24` | Time between snapshots. |
+| `BACKUP_KEEP` | no | `14` | Snapshots to keep; older ones are deleted. |
+| `LOG_FORMAT` | no | text | `json` writes one JSON object per log line, for log collectors. |
 | `RUST_LOG` | no | `info` | Tracing filter. |
 
 `server/.env.example` contains every variable. A `.env` file in `server/` is loaded automatically.
@@ -45,11 +57,15 @@ cargo run                         # migrates, ensures the admin exists, serves o
 cargo run -- seed                 # load seed/puzzles.json (idempotent; stable ids)
 cargo run -- seed path/to/file.json
 cargo run -- migrate              # only apply migrations
+cargo run -- backup               # snapshot into BACKUP_DIR
+cargo run -- backup /path/dir     # dated snapshot in that folder; a path ending in .db writes exactly that file
+cargo run -- healthcheck          # exit 0 if GET /health on this machine answers 200 (used by Docker)
 cargo test                        # unit + HTTP integration tests (in-memory SQLite)
 ```
 
 - API docs: `http://localhost:8080/docs` (Swagger UI). The raw spec is at `/openapi.json`.
-- Health check: `GET /health`.
+- Health check: `GET /health` answers `200` when the database responds and `503` when it doesn't.
+- The server stops cleanly on Ctrl+C and on `SIGTERM`, finishing open requests first.
 - Migrations live in `server/migrations` and are embedded in the binary. They run automatically on start.
 
 The seed contains 6 puzzles in 3 categories (Mini, Science, Tech) covering every difficulty. Their publish dates are relative to the day you seed: the newest is dated today, so `/v1/puzzles/today` works right away.
@@ -74,7 +90,48 @@ docker run -p 8080:8080 -v crossword-data:/data \
   crossword-server
 ```
 
-The image stores the database at `/data/crossword.db` and seeds an empty database on first start (`SEED_ON_START=true`).
+The image stores the database at `/data/crossword.db`, seeds an empty database on first start (`SEED_ON_START=true`) and writes daily snapshots to `/data/backups` (`BACKUP_DIR`). It has a `HEALTHCHECK` that runs `crossword-server healthcheck`, and `docker stop` shuts it down cleanly.
+
+### Production deploy
+
+`deploy/` has a Docker Compose stack: the server, which also serves the web app, behind [Caddy](https://caddyserver.com), which gets and renews HTTPS certificates by itself.
+
+1. Point your domain's DNS at the machine, and open ports 80 and 443.
+2. Build the web app against that domain:
+   ```sh
+   cd app && flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://crossword.example.com
+   ```
+3. Create the settings file and fill it in. `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` are required; set `SMTP_URL`, `OPERATOR_NAME` and `CONTACT_EMAIL` too.
+   ```sh
+   cp deploy/.env.example deploy/.env   # git-ignored
+   ```
+4. Start it:
+   ```sh
+   cd deploy && docker compose up -d --build
+   ```
+
+Compose sets `PUBLIC_URL` and `CORS_ORIGINS` to `https://$DOMAIN`, turns on `TRUST_PROXY_HEADERS` (the server has no published port, so only Caddy can reach it) and JSON logs. Build the mobile and desktop apps with the same `API_BASE_URL`.
+
+On a platform that terminates HTTPS for you (Fly.io, Render, Railway and the like), run the server image alone. Set `PUBLIC_URL` and `CORS_ORIGINS` to your HTTPS origin, and set `TRUST_PROXY_HEADERS=true` only if the platform's proxy is the sole way in.
+
+The server sends these headers on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, a Content Security Policy limited to `frame-ancestors 'none'; object-src 'none'; base-uri 'self'` (CanvasKit needs WebAssembly and inline bootstrap code, so scripts aren't restricted), and `Strict-Transport-Security` when `PUBLIC_URL` is HTTPS.
+
+### Backups
+
+SQLite keeps everything in one file, so back it up:
+
+- **Snapshots:** with `BACKUP_DIR` set, the server writes `crossword-<UTC time>.db` with `VACUUM INTO`, which is consistent while the server runs. It keeps the newest `BACKUP_KEEP`. The Docker image does this daily in `/data/backups`.
+- **Copy them off the machine.** Snapshots in the same volume don't survive losing the disk. Sync the folder to object storage on a schedule, for example `rclone sync /var/lib/docker/volumes/deploy_crossword-data/_data/backups remote:crossword-backups`. For continuous replication, run [Litestream](https://litestream.io) next to the server instead.
+- **Restore:** stop the server, replace the database file with a snapshot, delete any `crossword.db-wal` and `crossword.db-shm` next to it, and start the server again.
+
+The SQLite database also means one server instance. To run several, move to Postgres (below).
+
+### Monitoring
+
+- Point an uptime monitor (UptimeRobot, Better Stack, Healthchecks.io or similar) at `https://<domain>/health`.
+- Each request is logged with its method, path (never the query string, which can hold one-time tokens), status, duration and an `x-request-id`. The same id is returned in the response header, so a user's report can be matched to the log. Server errors are logged at `ERROR` with the cause.
+- Set `LOG_FORMAT=json` to send logs to a collector.
+- Error tracking such as Sentry isn't built in. It needs an account and a DSN.
 
 ### Postgres
 
@@ -92,6 +149,9 @@ This path has not been tested yet.
 | --- | --- | --- |
 | POST | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` | — |
 | GET | `/auth/me` | user |
+| DELETE | `/auth/me` (body `{"password"}`): deletes the account and all its data | user |
+| POST | `/auth/password/change` (logs out other devices, returns a new session), `/auth/email/resend` | user |
+| POST | `/auth/password/forgot` (always `202`), `/auth/password/reset`, `/auth/email/verify` | — |
 | GET | `/categories`, `/puzzles?category=&difficulty=&page=&limit=`, `/puzzles/today`, `/puzzles/{id}` | — (admins can also preview unpublished puzzles) |
 | POST | `/puzzles/{id}/check`, `/puzzles/{id}/reveal` | — |
 | PUT / GET | `/progress/{puzzleId}`, `GET /progress`, `GET /stats` | user |
@@ -99,6 +159,25 @@ This path has not been tested yet.
 | GET / PUT / DELETE | `/admin/puzzles/{id}` | admin |
 | POST | `/admin/puzzles/{id}/duplicate`, `/admin/puzzles/import`, `/admin/puzzles/import/crosswordlabs`, `/admin/puzzles/validate` | admin |
 | GET | `/admin/puzzles/export`, `/admin/analytics`, `/admin/words?pattern=C.T` | admin |
+
+**Pages outside `/v1`** (server-rendered HTML, no app needed):
+
+| Path | Purpose |
+| --- | --- |
+| `/privacy` | Privacy policy. Use this URL in the App Store and Play Console. |
+| `/account/delete` | Delete an account with email and password. Use this URL for Google Play's account-deletion link. |
+| `/account/verify-email?token=` | Opened from the confirmation email. |
+| `/account/reset-password?token=` | Opened from the reset email; sets a new password. |
+| `/account/forgot-password` | Asks for a reset email. |
+
+**Accounts.**
+
+- Registering sends a confirmation link, valid for 3 days. Accounts work before they're confirmed; the app shows the status under *Account*.
+- *Forgot password?* on the login screen emails a reset link, valid for 1 hour and only once. The answer is the same whether or not the address has an account. Resetting logs the account out everywhere and also confirms the email.
+- *Account > Delete account* asks for the password, then deletes the user. The database cascades to progress, streaks, sessions and email tokens. The app also clears the progress it saved on the device. Admin accounts can't be deleted this way.
+- Roles are read from the database on every request, so demoting an admin or deleting an account takes effect at once, without waiting for the access token to expire.
+- Expired sessions and email tokens are deleted hourly.
+- Before publishing, read `/privacy` and check that it matches how you run the service: your hosting and email providers, and whether you need to add anything for your jurisdiction or for children. The text lives in `server/src/pages.rs`.
 
 **Answer protection.** Players never receive answer letters. Each open cell is sent as `cellHashes[i]`, the first 16 hex characters of `SHA-256("{salt}:{i}:{LETTER}")`, using a random salt per puzzle that rotates whenever the grid changes.
 
@@ -210,8 +289,8 @@ flutter build macos --release
 
 | Job | Runner | What it does |
 | --- | --- | --- |
-| Server | Linux | clippy, tests and the Docker image |
-| App checks | Linux | `flutter analyze` and `flutter test` |
+| Server | Linux | clippy, tests, the Docker image, and a check that the container turns healthy and stops on `SIGTERM` |
+| App checks | Linux | `flutter analyze --no-fatal-infos` (infos such as deprecations are listed but don't fail the build) and `flutter test` |
 | Android | Linux | APK and AAB |
 | iOS | macOS | Unsigned device build and simulator `.app` |
 | macOS | macOS | `.app` |
@@ -222,7 +301,7 @@ Each job uploads its builds as artifacts.
 
 Optional settings:
 
-- **Repository variable `API_BASE_URL`:** the API URL baked into the builds.
+- **Repository variable `API_BASE_URL`:** the API URL baked into the builds. Without it, pushes get a warning and builds point at `http://localhost:8080`.
 - **Repository secrets** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`: used for Play-ready signing.
 
 ### How it works
@@ -278,6 +357,6 @@ The admin panel is built for web and desktop. It also works on tablets.
 ## Tests
 
 ```sh
-cd server && cargo test        # 7 unit + 7 HTTP integration tests
-cd app && flutter test         # 18 tests: game logic, hashing parity with the server, numbering, streaks, levels, editor
+cd server && cargo test        # 9 unit + 18 HTTP integration tests
+cd app && flutter test         # 20 tests: game logic, hashing parity with the server, numbering, streaks, levels, editor, account deletion
 ```

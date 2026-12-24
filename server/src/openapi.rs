@@ -11,6 +11,8 @@ use crate::{error, models, puzzle, routes, AppState};
     info(title = "Crossword Daily API", version = "1.0.0"),
     paths(
         routes::auth::register, routes::auth::login, routes::auth::refresh, routes::auth::logout, routes::auth::me,
+        routes::auth::delete_me, routes::auth::change_password, routes::auth::forgot_password,
+        routes::auth::reset_password_api, routes::auth::verify_email_api, routes::auth::resend_verification,
         routes::puzzles::categories, routes::puzzles::list, routes::puzzles::today, routes::puzzles::get_one,
         routes::puzzles::check, routes::puzzles::reveal,
         routes::progress::list, routes::progress::get_one, routes::progress::upsert, routes::progress::stats,
@@ -24,7 +26,7 @@ use crate::{error, models, puzzle, routes, AppState};
     )),
     modifiers(&BearerAuth),
     tags(
-        (name = "auth", description = "Registration, login and token refresh"),
+        (name = "auth", description = "Registration, login, token refresh, passwords and account deletion"),
         (name = "puzzles", description = "Player-facing puzzles (answers are hashed)"),
         (name = "progress", description = "Saved progress, streaks and stats"),
         (name = "admin", description = "Admin-only puzzle management"),

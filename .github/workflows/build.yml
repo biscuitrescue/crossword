@@ -24,16 +24,33 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: docker build -t crossword-server .
+      - name: Container starts, passes its health check and stops on SIGTERM
+        run: |
+          docker run -d --name smoke -e JWT_SECRET=ci-smoke-secret-0123456789 crossword-server
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' smoke)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          docker exec smoke crossword-server healthcheck
+          start=$(date +%s)
+          docker stop -t 30 smoke
+          [ $(( $(date +%s) - start )) -lt 10 ] || { echo "server ignored SIGTERM"; exit 1; }
+          docker logs smoke | tail -5
 
   app-checks:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
+      - name: Warn when builds would point at localhost
+        if: github.event_name == 'push' && vars.API_BASE_URL == ''
+        run: echo "::warning::Repository variable API_BASE_URL is not set, so release builds use http://localhost:8080. Set it to your HTTPS API URL."
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
-      - run: flutter analyze
+      # Infos (such as deprecations) are reported but don't fail the build.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
   android:
