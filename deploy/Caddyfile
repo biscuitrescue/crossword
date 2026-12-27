@@ -1,0 +1,6 @@
+# HTTPS for {$DOMAIN}, certificates from Let's Encrypt. The server adds the
+# security headers itself (HSTS too, because PUBLIC_URL is https).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy server:8080
+}

@@ -65,6 +65,11 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
           builder: (ctx) => SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('From a Crossword Labs link'),
+                onTap: () => Navigator.pop(ctx, 'crosswordlabs'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.upload_file),
                 title: const Text('Choose a JSON file'),
                 onTap: () => Navigator.pop(ctx, 'file'),
@@ -78,6 +83,7 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
           ),
         );
         if (choice == null || !mounted) return;
+        if (choice == 'crosswordlabs') return _importCrosswordLabs();
         Object? body;
         if (choice == 'file') {
           body = await pickJsonFile();
@@ -90,6 +96,26 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
         ref.invalidate(adminPuzzlesProvider);
         _snack('Imported: ${result['created']} new, ${result['updated']} updated.');
       });
+
+  Future<void> _importCrosswordLabs() async {
+    final request = await showDialog<(String, String, Difficulty)>(
+      context: context,
+      builder: (_) => _CrosswordLabsDialog(
+        categories: ref.read(adminCategoriesProvider).value ?? defaultCategories,
+      ),
+    );
+    if (request == null || !mounted) return;
+    final (url, category, difficulty) = request;
+    _snack('Importing from Crossword Labs…');
+    final puzzle = await ref
+        .read(apiClientProvider)
+        .importCrosswordLabs(url, category: category, difficulty: difficulty);
+    ref.invalidate(adminPuzzlesProvider);
+    if (!mounted) return;
+    _snack('Imported "${puzzle.title}" as a draft. Set its date and status, then save.');
+    await context.push('/admin/puzzles/${puzzle.id}');
+    ref.invalidate(adminPuzzlesProvider);
+  }
 
   Future<String?> _pasteDialog() {
     final controller = TextEditingController();
@@ -242,6 +268,77 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
           PopupMenuItem(value: 'delete', child: Text('Delete')),
         ],
       ),
+    );
+  }
+}
+
+class _CrosswordLabsDialog extends StatefulWidget {
+  const _CrosswordLabsDialog({required this.categories});
+
+  final List<(String, String)> categories;
+
+  @override
+  State<_CrosswordLabsDialog> createState() => _CrosswordLabsDialogState();
+}
+
+class _CrosswordLabsDialogState extends State<_CrosswordLabsDialog> {
+  final _url = TextEditingController();
+  late String _category = widget.categories.first.$1;
+  Difficulty _difficulty = Difficulty.easy;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final url = _url.text.trim();
+    if (url.isNotEmpty) Navigator.pop(context, (url, _category, _difficulty));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Import from Crossword Labs'),
+      content: SizedBox(
+        width: 480,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: _url,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'Puzzle link',
+              hintText: 'https://crosswordlabs.com/view/my-puzzle',
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 16),
+          Wrap(spacing: 16, runSpacing: 8, children: [
+            DropdownButton<String>(
+              value: _category,
+              items: [for (final c in widget.categories) DropdownMenuItem(value: c.$1, child: Text(c.$2))],
+              onChanged: (c) => setState(() => _category = c ?? _category),
+            ),
+            DropdownButton<Difficulty>(
+              value: _difficulty,
+              items: [for (final d in Difficulty.values) DropdownMenuItem(value: d, child: Text(d.label))],
+              onChanged: (d) => setState(() => _difficulty = d ?? _difficulty),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Text(
+            'Use the link from your browser\'s address bar while viewing the puzzle. '
+            'It is saved as a draft for you to review.',
+            style: Fonts.sans(size: 12, color: Palette.muted),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _submit, child: const Text('Import')),
+      ],
     );
   }
 }

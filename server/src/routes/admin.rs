@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::AdminUser,
+    crosswordlabs,
     db::{now, Db, DbPool},
     error::{AppError, AppResult},
     models::{AdminPuzzle, Difficulty, PuzzleInput, PuzzleRow, PuzzleSummary, Status},
@@ -27,6 +28,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/puzzles", get(list).post(create))
         .route("/puzzles/import", post(import))
+        .route("/puzzles/import/crosswordlabs", post(import_crosswordlabs))
         .route("/puzzles/export", get(export))
         .route("/puzzles/validate", post(validate_puzzle))
         .route("/puzzles/{id}", get(get_one).put(update).delete(delete))
@@ -362,6 +364,88 @@ pub async fn import(
     }
     tx.commit().await?;
     Ok(Json(ImportResult { created, updated, ids }))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CrosswordLabsImport {
+    /// Link to the puzzle, e.g. `https://crosswordlabs.com/view/the-planets`.
+    pub url: String,
+    #[serde(default = "default_category")]
+    pub category: String,
+    #[serde(default = "default_difficulty")]
+    pub difficulty: Difficulty,
+}
+
+fn default_category() -> String {
+    "daily".into()
+}
+
+fn default_difficulty() -> Difficulty {
+    Difficulty::Easy
+}
+
+/// Fetches a public Crossword Labs puzzle and saves it as a new draft.
+/// Only crosswordlabs.com links are accepted.
+#[utoipa::path(post, path = "/v1/admin/puzzles/import/crosswordlabs", tag = "admin", security(("bearer" = [])),
+    request_body = CrosswordLabsImport,
+    responses((status = 201, body = AdminPuzzle), (status = 400, description = "Bad link or the page has no usable puzzle")))]
+pub async fn import_crosswordlabs(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    Json(body): Json<CrosswordLabsImport>,
+) -> AppResult<(StatusCode, Json<AdminPuzzle>)> {
+    let url = crosswordlabs::page_url(&body.url).map_err(AppError::BadRequest)?;
+    let html = fetch_page(&url).await?;
+    let imported = crosswordlabs::parse(&html).map_err(AppError::BadRequest)?;
+    let input = PuzzleInput {
+        id: None,
+        title: imported.title,
+        author: String::new(),
+        category: body.category,
+        difficulty: body.difficulty,
+        grid: imported.grid,
+        clues: imported.clues,
+        publish_date: None,
+        status: Status::Draft,
+    };
+    let prepared = prepare(&state.db, input).await.map_err(AppError::Validation)?;
+    let id = Uuid::new_v4().to_string();
+    insert(&state.db, &id, &prepared, Some(&admin.id)).await?;
+    Ok((StatusCode::CREATED, Json(load_admin(&state.db, &id).await?)))
+}
+
+async fn fetch_page(url: &str) -> AppResult<String> {
+    const MAX_BYTES: usize = 4 * 1024 * 1024;
+    let unreachable = |e: reqwest::Error| AppError::BadRequest(format!("could not load {url}: {e}"));
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        // Follow redirects only within crosswordlabs.com.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let same_site = matches!(attempt.url().host_str(), Some("crosswordlabs.com" | "www.crosswordlabs.com"));
+            if same_site && attempt.previous().len() < 5 {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
+        .build()
+        .map_err(|e| AppError::Internal(e.into()))?;
+    let mut res = client.get(url).send().await.map_err(unreachable)?;
+    if res.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(AppError::BadRequest(format!("{url} was not found on Crossword Labs")));
+    }
+    if !res.status().is_success() {
+        return Err(AppError::BadRequest(format!("Crossword Labs answered {} for {url}", res.status())));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = res.chunk().await.map_err(unreachable)? {
+        body.extend_from_slice(&chunk);
+        if body.len() > MAX_BYTES {
+            return Err(AppError::BadRequest("the Crossword Labs page is too large".into()));
+        }
+    }
+    Ok(String::from_utf8_lossy(&body).into_owned())
 }
 
 /// Exports puzzles in the import format (`schema/puzzle.schema.json`).

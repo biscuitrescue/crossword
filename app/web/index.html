@@ -31,6 +31,20 @@
 
   <title>Crossword Daily</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#121212">
+  <style>
+    #install-banner {
+      position: fixed; z-index: 10; left: 50%; transform: translateX(-50%);
+      bottom: calc(16px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 12px;
+      max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 10px 10px 16px;
+      background: #121212; color: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+      font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #install-banner.shown { display: flex; }
+    #install-banner button { font: inherit; border: 0; border-radius: 8px; cursor: pointer; }
+    #install-action { padding: 8px 14px; background: #fff; color: #121212; font-weight: 600; }
+    #install-close { padding: 8px; background: none; color: #bbb; font-size: 18px; line-height: 1; }
+  </style>
 </head>
 <body>
   <!--
@@ -42,5 +56,64 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <div id="install-banner" role="dialog" aria-label="Install the app">
+    <span id="install-text">Install Crossword Daily on this device</span>
+    <button id="install-action" type="button">Install</button>
+    <button id="install-close" type="button" aria-label="Not now">&times;</button>
+  </div>
+  <script>
+    // Offline support once installed (see sw.js).
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+
+    // "Install app" banner. Chrome, Edge and Android browsers offer a one-tap
+    // install; iPhone and iPad Safari only install through the Share menu.
+    (() => {
+      const banner = document.getElementById('install-banner');
+      const action = document.getElementById('install-action');
+      const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      const dismissed = () => localStorage.getItem('installDismissed') === '1';
+      let prompt = null;
+      let available = false;
+      // Keep it off the puzzle screen, where it would cover the keyboard.
+      const update = () =>
+        banner.classList.toggle('shown', available && !location.hash.startsWith('#/puzzle'));
+      const show = () => { available = true; update(); };
+
+      if (installed || dismissed()) return;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        prompt = e;
+        show();
+      });
+      window.addEventListener('appinstalled', () => banner.remove());
+      window.addEventListener('hashchange', update);
+
+      action.addEventListener('click', async () => {
+        if (!prompt) return;
+        available = false;
+        update();
+        prompt.prompt();
+        await prompt.userChoice;
+        prompt = null;
+      });
+      document.getElementById('install-close').addEventListener('click', () => {
+        localStorage.setItem('installDismissed', '1');
+        banner.remove();
+      });
+
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ios) {
+        document.getElementById('install-text').textContent =
+          'To install: tap the Share button, then \u201cAdd to Home Screen\u201d.';
+        action.remove();
+        show();
+      }
+    })();
+  </script>
 </body>
 </html>

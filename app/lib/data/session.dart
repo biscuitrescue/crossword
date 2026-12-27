@@ -16,12 +16,18 @@ class Session {
   final String accessToken;
   final String refreshToken;
   final User user;
+
+  Session withUser(User user) => Session(accessToken: accessToken, refreshToken: refreshToken, user: user);
 }
 
 /// Keeps the current session in memory, persisted in secure storage
 /// (Keychain / Keystore / libsecret / WebCrypto-backed storage on web).
 class SessionStore {
-  SessionStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
+  SessionStore([FlutterSecureStorage? storage])
+      : _storage = storage ??
+            // The legacy macOS keychain needs no keychain-access-groups
+            // entitlement, so unsigned/ad-hoc macOS builds can store tokens.
+            const FlutterSecureStorage(mOptions: MacOsOptions(usesDataProtectionKeychain: false));
 
   static const _key = 'crossword_daily.session';
   final FlutterSecureStorage _storage;

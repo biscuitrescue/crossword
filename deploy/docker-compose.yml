@@ -1,0 +1,48 @@
+# Production stack: the API server (which also serves the web app) behind
+# Caddy, which gets and renews HTTPS certificates automatically.
+#
+#   1. Build the web app:  cd app && flutter build web --release --no-web-resources-cdn \
+#                            --dart-define=API_BASE_URL=https://$DOMAIN
+#   2. cp deploy/.env.example deploy/.env, then fill it in.
+#   3. Point the domain's DNS at this machine, open ports 80 and 443.
+#   4. cd deploy && docker compose up -d --build
+services:
+  server:
+    build: ../server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      CORS_ORIGINS: https://${DOMAIN}
+      WEB_DIR: /app/web
+      # Only Caddy can reach the server, so its X-Forwarded-For is trusted.
+      TRUST_PROXY_HEADERS: "true"
+      LOG_FORMAT: json
+    volumes:
+      - crossword-data:/data
+      - ../app/build/web:/app/web:ro
+    # No published ports: the server is reachable only through Caddy.
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  crossword-data:
+  caddy-data:
+  caddy-config:

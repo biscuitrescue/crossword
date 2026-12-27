@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'data/providers.dart';
+import 'features/account/account_screen.dart';
 import 'features/admin/admin_common.dart';
 import 'features/admin/calendar_screen.dart';
 import 'features/admin/dashboard_screen.dart';
@@ -39,6 +40,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/puzzle/:id', builder: (_, s) => PuzzleScreen(puzzleId: s.pathParameters['id']!)),
       GoRoute(path: '/stats', builder: (_, _) => const StatsScreen()),
       GoRoute(path: '/login', builder: (_, s) => LoginScreen(redirect: s.uri.queryParameters['redirect'])),
+      GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
       ShellRoute(
         builder: (context, state, child) => AdminShell(location: state.uri.path, child: child),
         routes: [

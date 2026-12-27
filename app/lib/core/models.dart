@@ -40,24 +40,32 @@ enum PuzzleStatus {
 enum Role { player, admin }
 
 class User {
-  User({required this.id, required this.email, required this.displayName, required this.role});
+  User({
+    required this.id,
+    required this.email,
+    required this.displayName,
+    required this.role,
+    this.emailVerified = false,
+  });
 
   factory User.fromJson(Map<String, dynamic> j) => User(
         id: j['id'] as String,
         email: j['email'] as String,
         displayName: j['displayName'] as String,
         role: j['role'] == 'admin' ? Role.admin : Role.player,
+        emailVerified: j['emailVerified'] as bool? ?? false,
       );
 
   final String id;
   final String email;
   final String displayName;
   final Role role;
+  final bool emailVerified;
 
   bool get isAdmin => role == Role.admin;
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'email': email, 'displayName': displayName, 'role': role.name};
+      {'id': id, 'email': email, 'displayName': displayName, 'role': role.name, 'emailVerified': emailVerified};
 }
 
 class Category {

@@ -45,6 +45,9 @@ class ApiClient {
         details: err['details'],
       );
     }
+    if (res.statusCode == 429) {
+      return ApiError('Too many attempts. Wait a minute and try again.', code: 'rate_limited', status: 429);
+    }
     return ApiError('Request failed (${res.statusCode})', status: res.statusCode);
   }
 
@@ -86,6 +89,29 @@ class ApiClient {
 
   Future<void> logout(String refreshToken) =>
       _call(() => _dio.post<void>('/auth/logout', data: {'refreshToken': refreshToken}));
+
+  Future<User> me() => _call(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/auth/me');
+        return User.fromJson(res.data!);
+      });
+
+  /// Deletes the account and everything the server stores for it.
+  Future<void> deleteAccount(String password) =>
+      _call(() => _dio.delete<void>('/auth/me', data: {'password': password}));
+
+  /// Changes the password, which logs out every other device. Returns the
+  /// new session for this one.
+  Future<Session> changePassword(String currentPassword, String newPassword) => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/auth/password/change',
+            data: {'currentPassword': currentPassword, 'newPassword': newPassword});
+        return Session.fromTokenResponse(res.data!);
+      });
+
+  /// Emails a reset link if the address has an account.
+  Future<void> forgotPassword(String email) =>
+      _call(() => _dio.post<void>('/auth/password/forgot', data: {'email': email}));
+
+  Future<void> resendVerification() => _call(() => _dio.post<void>('/auth/email/resend'));
 
   // ---- puzzles ----
 
@@ -194,6 +220,14 @@ class ApiClient {
         return res.data!;
       });
 
+  /// Fetches a public Crossword Labs puzzle on the server and saves it as a draft.
+  Future<AdminPuzzle> importCrosswordLabs(String url, {required String category, required Difficulty difficulty}) =>
+      _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/admin/puzzles/import/crosswordlabs',
+            data: {'url': url, 'category': category, 'difficulty': difficulty.name});
+        return AdminPuzzle.fromJson(res.data!);
+      });
+
   Future<List<dynamic>> exportPuzzles({String? status, String? category}) => _call(() async {
         final res = await _dio.get<List<dynamic>>('/admin/puzzles/export',
             queryParameters: {'status': ?status, 'category': ?category});
@@ -216,6 +250,11 @@ class ApiClient {
       });
 }
 
+String? _errorCode(DioException e) {
+  final data = e.response?.data;
+  return data is Map && data['error'] is Map ? (data['error'] as Map)['code'] as String? : null;
+}
+
 class _AuthInterceptor extends QueuedInterceptor {
   _AuthInterceptor(this.client);
 
@@ -232,7 +271,10 @@ class _AuthInterceptor extends QueuedInterceptor {
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final opts = err.requestOptions;
     final hadToken = opts.headers.containsKey('Authorization');
-    if (err.response?.statusCode != 401 || !hadToken || opts.extra['retried'] == true) {
+    // A 401 from a password check means a wrong password, not an expired token.
+    final passwordCheck = (opts.path == '/auth/me' && opts.method == 'DELETE') || opts.path == '/auth/password/change';
+    final wrongPassword = passwordCheck && _errorCode(err) == 'invalid_credentials';
+    if (err.response?.statusCode != 401 || !hadToken || wrongPassword || opts.extra['retried'] == true) {
       return handler.next(err);
     }
     final session = await client._refresh();

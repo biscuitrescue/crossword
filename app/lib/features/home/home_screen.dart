@@ -33,10 +33,12 @@ class HomeScreen extends ConsumerWidget {
               tooltip: auth.user!.displayName,
               icon: const Icon(Icons.account_circle_outlined),
               onSelected: (v) {
+                if (v == 'account') context.push('/account');
                 if (v == 'logout') ref.read(authProvider.notifier).logout();
               },
               itemBuilder: (_) => [
                 PopupMenuItem(enabled: false, child: Text(auth.user!.email)),
+                const PopupMenuItem(value: 'account', child: Text('Account')),
                 const PopupMenuItem(value: 'logout', child: Text('Log out')),
               ],
             )
