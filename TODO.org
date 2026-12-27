@@ -1,0 +1,139 @@
+#+TITLE: Crossword Daily: what's left before production
+#+DATE: 2026-12-24
+#+TODO: TODO NEXT WAIT | DONE CANCELLED
+#+STARTUP: overview
+
+Production hardening is done on branch =prod-readiness= (commits =c58e0f4= and =0ea47f3=).
+This file lists everything still open. [#A] blocks launch, [#B] should happen soon after,
+[#C] is optional.
+
+* Verify the branch                                                 :verify:
+** TODO [#A] Push =prod-readiness= and open a PR
+** TODO [#A] Get CI green on Flutter 3.47.9
+   - Local Flutter is 3.50.3. These have not been run on 3.47.9:
+     - =url_launcher= resolution
+     - =flutter analyze --no-fatal-infos=
+     - every platform build
+   - If =flutter pub get= fails on CI, check that the SDK-pinned packages in
+     =app/pubspec.lock= (=meta=, =test_api=, =vector_math=) still match 3.47.9.
+** TODO [#A] Check the Docker image in CI
+   - It was never built locally, because the Docker daemon wasn't running.
+   - The CI step "Container starts, passes its health check and stops on SIGTERM"
+     must pass.
+** TODO [#A] Test the new account flows by hand on a device
+   - Register, then confirm the email from the link.
+   - Forgot password, then reset from the link.
+   - Change password: other devices get logged out.
+   - Delete account in the app: local progress is gone too.
+   - Delete account on the =/account/delete= web page.
+   - Privacy policy link opens on Android, iOS, web and desktop.
+** TODO [#B] Send real email through your SMTP provider
+   - Only the in-memory and log mailers have been tested.
+** TODO [#B] Import a real Crossword Labs puzzle
+   - Only the parser has been tested, against a trimmed copy of a page.
+** TODO [#B] Check that the home screen loads in a real browser
+   - Headless Chromium showed only the loading spinner, with or without the new
+     security headers.
+   - The API calls returned 200, so this is probably a headless quirk.
+** TODO [#B] Merge into =main=
+
+* Deploy                                                            :deploy:
+** TODO [#A] Fill in =deploy/.env= (git-ignored)
+   - [ ] =DOMAIN=
+   - [ ] =JWT_SECRET=: =openssl rand -hex 32=
+   - [ ] =ADMIN_EMAIL= and =ADMIN_PASSWORD= (12 or more characters)
+   - [ ] =SMTP_URL=: use =smtps://= or =smtp://…?tls=required=. A plain =smtp://=
+     URL sends the password unencrypted.
+   - [ ] =MAIL_FROM=
+   - [ ] =OPERATOR_NAME= and =CONTACT_EMAIL= (shown on =/privacy=)
+** TODO [#A] Set up DNS and the firewall
+   - Point the domain at the server.
+   - Open ports 80 and 443 (443/udp too, for HTTP/3).
+** TODO [#A] Build the web app for the domain, then start the stack
+   #+begin_src sh
+   cd app && flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://$DOMAIN
+   cd ../deploy && docker compose up -d --build
+   #+end_src
+** TODO [#A] Set the repository variable =API_BASE_URL= to the HTTPS URL
+   - Every app build bakes it in. Without it, builds point at localhost.
+** TODO [#A] Set up SPF, DKIM and DMARC for the =MAIL_FROM= domain
+   - Without them, confirmation and reset emails land in spam.
+** TODO [#A] Copy backups off the machine
+   - The snapshots in =/data/backups= sit on the same disk as the database.
+   - Sync them with rclone on a schedule, or run Litestream.
+** TODO [#B] Practise a restore
+   1. Stop the server.
+   2. Put a snapshot in place of =crossword.db=.
+   3. Delete =crossword.db-wal= and =crossword.db-shm=.
+   4. Start the server and check the data.
+** TODO [#B] Add an uptime monitor for =https://$DOMAIN/health=
+** TODO [#B] Send the JSON logs to a collector or keep them on disk
+** TODO [#C] Decide whether =/docs= (Swagger UI) stays public in production
+   - It loads its scripts from cdn.jsdelivr.net.
+
+* App stores                                                         :store:
+** TODO [#A] App icons for every platform
+   - Android, iOS, macOS, Windows, Linux, plus the web favicon and the manifest icons.
+   - All of them are still Flutter's default icons.
+   - =flutter_launcher_icons= can generate them from one source image.
+** TODO [#A] Android upload key
+   - Make =app/android/upload.jks= with =keytool= (see the README).
+   - Write =app/android/key.properties=.
+   - Add the CI secrets =ANDROID_KEYSTORE_BASE64=, =ANDROID_KEYSTORE_PASSWORD=,
+     =ANDROID_KEY_ALIAS= and =ANDROID_KEY_PASSWORD=.
+** TODO [#A] iOS signing
+   - Set the Team in =ios/Runner.xcworkspace=.
+   - Set up provisioning, then =flutter build ipa=.
+   - Upload to TestFlight.
+   - Optional: add signing secrets to CI.
+** TODO [#A] Confirm the app ID before the first upload
+   - It's =com.crossworddaily.crossword_daily=, and iOS uses
+     =com.crossworddaily.crosswordDaily=.
+   - It can't change after publishing.
+** TODO [#A] Review the privacy policy text (=server/src/pages.rs=)
+   - Does it match your hosting and email providers?
+   - Add anything your jurisdiction requires (GDPR, CCPA, …).
+   - Add a clause on children if you need one.
+   - Update =POLICY_UPDATED= when the text changes.
+** TODO [#A] Play Console
+   - Privacy policy URL: =https://$DOMAIN/privacy=
+   - Account deletion URL: =https://$DOMAIN/account/delete=
+   - Data safety form, matching =/privacy=.
+   - Content rating questionnaire, store listing, screenshots.
+** TODO [#A] App Store Connect
+   - Privacy policy URL.
+   - App Privacy "nutrition labels", matching =/privacy=.
+   - Age rating, screenshots, review notes with a demo account.
+** TODO [#B] Version numbering
+   - =pubspec.yaml= is at =1.0.0+1=.
+   - Bump the build number for every store upload.
+** TODO [#C] Sign and notarize macOS; sign the Windows build
+** TODO [#C] Terms of service page
+
+* Code follow-ups                                                     :code:
+** TODO [#B] Bundle the fonts instead of fetching them from Google Fonts at runtime
+   - Then Google doesn't get the user's IP, and fonts work offline on first launch.
+   - Remove the Google Fonts paragraph from =/privacy= afterwards.
+** TODO [#B] Reject access tokens issued before a password change
+   - Refresh tokens are already revoked. An access token keeps working for up to
+     =ACCESS_TOKEN_TTL_MINUTES= (15).
+   - Fix: store =password_changed_at= and compare it with the token's =iat= in =AuthUser=.
+** TODO [#B] Error tracking (Sentry or similar) for the server and the app
+   - Needs an account and a DSN.
+** TODO [#B] Limit login attempts per account, not only per IP
+   - The current limit doesn't stop a brute-force attack spread over many IPs.
+** TODO [#C] Data export endpoint (GDPR access requests)
+   - For now, people ask through =CONTACT_EMAIL=.
+** TODO [#C] Decide whether unconfirmed accounts get limits
+   - Right now an unconfirmed account works fully.
+** TODO [#C] Registration reveals that an email is taken (409)
+   - Common practice; change it only if enumeration matters to you.
+** TODO [#C] Switch =package:flutter/material.dart= to =package:material_ui=
+   - Do it when the pinned Flutter version moves past 3.47.
+   - Pin the same Flutter version locally and in CI to stop the lockfile drift.
+** TODO [#C] Tighten the CSP
+   - =script-src= with hashes for the inline bootstrap, plus ='wasm-unsafe-eval'=.
+   - Test it in every browser.
+** TODO [#C] Postgres
+   - Only needed to run more than one server instance.
+   - The SQL is portable but has never been run on Postgres.
